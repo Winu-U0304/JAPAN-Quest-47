@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JAPAN QUEST 47 - 外部JSON連携版</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 100vh;
+    }
+    aside {
+      border-right: 1px solid #334155;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    main {
+      padding: 20px;
+    }
+    .pref-btn {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      margin-bottom: 6px;
+      padding: 8px 10px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .pref-btn.active {
+      border-color: #38bdf8;
+      background: #0c4a6e;
+    }
+    .city-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .city-card {
+      padding: 10px;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      cursor: pointer;
+      text-align: left;
+      color: inherit;
+    }
+    .city-card.captured {
+      background: #14532d;
+      border-color: #4ade80;
+    }
+    .status {
+      color: #94a3b8;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <h3>都道府県</h3>
+    <div id="prefList"></div>
+  </aside>
+  <main>
+    <h2 id="title">JAPAN QUEST 47</h2>
+    <div id="status" class="status">JSONを読み込み中です...</div>
+    <div id="cityGrid" class="city-grid"></div>
+  </main>
+
+  <script>
+    const JSON_URL = './japan.json';
+    const STORAGE_KEY = 'jq47_captured_codes_v1';
+
+    let byCode = new Map();
+    let prefs = [];
+    let selectedPrefCode = null;
+    let captured = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+
+    function normalizeRecord(raw) {
+      const groupCode = String(raw.groupCode ?? '').padStart(6, '0');
+      return {
+        groupCode,
+        prefCode: groupCode.slice(0, 2),
+        prefName: raw.prefectureName ?? '',
+        cityName: raw.cityName ?? '',
+        kana: raw.cityKana ?? raw.kana ?? ''
+      };
+    }
+
+    async function init() {
+      try {
+        const res = await fetch(JSON_URL, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data.items ?? []);
+
+        const prefMap = new Map();
+        for (const raw of list) {
+          const item = normalizeRecord(raw);
+          if (!item.prefCode) continue;
+
+          if (!item.cityName) {
+            prefMap.set(item.prefCode, { code: item.prefCode, name: item.prefName, cities: [] });
+          } else {
+            byCode.set(item.groupCode, item);
+            if (!prefMap.has(item.prefCode)) {
+              prefMap.set(item.prefCode, { code: item.prefCode, name: item.prefName, cities: [] });
+            }
+            prefMap.get(item.prefCode).cities.push(item);
+          }
+        }
+
+        prefs = [...prefMap.values()].sort((a, b) => a.code.localeCompare(b.code));
+        selectedPrefCode = prefs[0]?.code ?? null;
+        render();
+      } catch (err) {
+        document.getElementById('status').textContent =
+          `JSONの読み込みに失敗しました（${err.message}）。Live Server または GitHub Pages 経由で開いてご確認ください。`;
+      }
+    }
+
+    function toggleCapture(code) {
+      if (captured.has(code)) captured.delete(code);
+      else captured.add(code);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...captured]));
+      render();
+    }
+
+    function render() {
+      const prefListEl = document.getElementById('prefList');
+      const cityGridEl = document.getElementById('cityGrid');
+      const statusEl = document.getElementById('status');
+
+      const totalCities = [...prefs].reduce((sum, p) => sum + p.cities.length, 0);
+      statusEl.textContent = `制覇状況: ${captured.size} / ${totalCities} 市町村（読み込み元: ${JSON_URL}）`;
+
+      prefListEl.innerHTML = '';
+      for (const p of prefs) {
+        const done = p.cities.filter(c => captured.has(c.groupCode)).length;
+        const btn = document.createElement('button');
+        btn.className = `pref-btn ${p.code === selectedPrefCode ? 'active' : ''}`;
+        btn.innerHTML = `<span>${p.name}</span><span>${done}/${p.cities.length}</span>`;
+        btn.onclick = () => {
+          selectedPrefCode = p.code;
+          render();
+        };
+        prefListEl.appendChild(btn);
+      }
+
+      const current = prefs.find(p => p.code === selectedPrefCode);
+      cityGridEl.innerHTML = '';
+      if (!current) return;
+
+      for (const c of current.cities) {
+        const card = document.createElement('button');
+        card.className = `city-card ${captured.has(c.groupCode) ? 'captured' : ''}`;
+        card.innerHTML = `<div><strong>${c.cityName}</strong></div><div style="font-size:12px;opacity:.75">${c.groupCode}</div>`;
+        card.onclick = () => toggleCapture(c.groupCode);
+        cityGridEl.appendChild(card);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
