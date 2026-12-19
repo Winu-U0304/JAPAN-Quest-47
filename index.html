@@ -79,9 +79,6 @@
       min-height: 680px;
       box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
     }
-    @media (max-width: 860px) {
-      .spread { grid-template-columns: 1fr; }
-    }
 
     /* 左ページ：付箋インデックス */
     .left-page {
@@ -170,11 +167,28 @@
     .right-header {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: 12px;
       border-bottom: 2px solid var(--line);
       padding-bottom: 10px;
+    }
+    .heading-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .mobile-back-btn {
+      display: none;
+      border: 1px solid var(--line);
+      background: #fffdf7;
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
     }
     .pref-heading {
       margin: 0;
@@ -251,6 +265,44 @@
       flex-direction: column;
       gap: 10px;
     }
+
+    /* スマホ時のみ：付箋一覧 ⇄ 市町村ページ の画面切り替え */
+    @media (max-width: 860px) {
+      body { padding: 10px; }
+      .notebook { padding: 10px; border-radius: 14px; }
+      .spread {
+        grid-template-columns: 1fr;
+        min-height: 76vh;
+      }
+      .left-page {
+        border-right: 0;
+        padding: 14px;
+      }
+      .sticky-list {
+        max-height: none;
+        overflow-y: visible;
+        padding-right: 0;
+        gap: 8px;
+      }
+      .sticky {
+        padding: 12px 14px;
+        font-size: 15px;
+      }
+      .right-page {
+        padding: 16px;
+      }
+      .mobile-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .spread.mobile-view-stickies .right-page {
+        display: none;
+      }
+      .spread.mobile-view-cities .left-page {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -266,7 +318,7 @@
       </div>
     </div>
 
-    <div class="spread">
+    <div id="spread" class="spread mobile-view-stickies">
       <aside class="left-page">
         <div class="page-label">付箋インデックス（都道府県）</div>
         <div id="stickyList" class="sticky-list"></div>
@@ -275,7 +327,10 @@
       <main class="right-page">
         <div id="pageAnim" class="page-anim" style="display:flex;flex-direction:column;gap:16px;">
           <div class="right-header">
-            <h1 id="prefHeading" class="pref-heading">都道府県を選んでください</h1>
+            <div class="heading-group">
+              <button id="mobileBackBtn" type="button" class="mobile-back-btn">← 付箋一覧</button>
+              <h1 id="prefHeading" class="pref-heading">都道府県を選んでください</h1>
+            </div>
             <span id="prefProgress" style="font-size:13px;color:var(--muted);"></span>
           </div>
 
@@ -293,12 +348,13 @@
   <script>
     const JSON_URL = './japan.json';
     const STICKY_COLORS = ['#fde68a', '#fbcfe8', '#bae6fd', '#bbf7d0', '#ddd6fe', '#fed7aa'];
+    const MOBILE_QUERY = window.matchMedia('(max-width: 860px)');
 
     let rawItems = [];
     let prefs = [];
     let selectedPrefCode = null;
     let selectedCity = null;
-    let pageKey = 0;
+    let mobileShowCities = false;
 
     function isNorthernTerritory(groupCode) {
       return groupCode >= '016951' && groupCode <= '017001';
@@ -312,6 +368,12 @@
         prefName: raw.prefectureName ?? '',
         cityName: raw.cityName ?? ''
       };
+    }
+
+    function syncMobileViewClass() {
+      const spread = document.getElementById('spread');
+      spread.classList.toggle('mobile-view-cities', MOBILE_QUERY.matches && mobileShowCities);
+      spread.classList.toggle('mobile-view-stickies', !(MOBILE_QUERY.matches && mobileShowCities));
     }
 
     function triggerPageAnimation() {
@@ -401,12 +463,14 @@
         btn.style.setProperty('--tilt-x', isActive ? '9px' : '0px');
         btn.innerHTML = `<span>${p.name}</span><span class="sticky-count">${p.cities.length}</span>`;
         btn.onclick = () => {
-          if (selectedPrefCode === p.code) return;
+          const changed = selectedPrefCode !== p.code;
           selectedPrefCode = p.code;
-          selectedCity = null;
-          pageKey++;
+          if (changed) selectedCity = null;
+          mobileShowCities = true;
           render();
-          triggerPageAnimation();
+          syncMobileViewClass();
+          if (changed || MOBILE_QUERY.matches) triggerPageAnimation();
+          if (MOBILE_QUERY.matches) window.scrollTo({ top: 0, behavior: 'smooth' });
         };
         stickyList.appendChild(btn);
       });
@@ -421,6 +485,7 @@
       if (!current) {
         prefHeading.textContent = '都道府県を選んでください';
         prefProgress.textContent = '';
+        syncMobileViewClass();
         return;
       }
 
@@ -441,19 +506,26 @@
         cityGrid.appendChild(btn);
       });
 
-      // 選択中市町村ボックス
       const selectedCityName = document.getElementById('selectedCityName');
-      if (selectedCity) {
-        selectedCityName.textContent = `${selectedCity.prefName} ${selectedCity.cityName}`;
-      } else {
-        selectedCityName.textContent = '未選択（右の市町村をタップ）';
-      }
+      selectedCityName.textContent = selectedCity
+        ? `${selectedCity.prefName} ${selectedCity.cityName}`
+        : '未選択（右の市町村をタップ）';
+
+      syncMobileViewClass();
     }
+
+    document.getElementById('mobileBackBtn').addEventListener('click', () => {
+      mobileShowCities = false;
+      syncMobileViewClass();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
 
     document.getElementById('excludeNorthern').addEventListener('change', () => {
       rebuildPrefs();
       triggerPageAnimation();
     });
+
+    MOBILE_QUERY.addEventListener('change', syncMobileViewClass);
     init();
   </script>
 </body>
