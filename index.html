@@ -3,137 +3,277 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JAPAN QUEST 47</title>
+  <title>JAPAN QUEST 47 - 手帳版</title>
   <style>
+    :root {
+      --bg: #efe9dc;
+      --cover: #3f5248;
+      --paper: #fcfaf5;
+      --line: #e5dccb;
+      --ink: #2b2a27;
+      --muted: #6e6a61;
+      --accent: #2f6f5e;
+      --done: #dff2e8;
+      --done-border: #55a67d;
+    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0b1220;
-      color: #e2e8f0;
+      font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #f7f3ea, var(--bg));
+      color: var(--ink);
       min-height: 100vh;
+      padding: 20px;
+      display: grid;
+      place-items: center;
     }
-    header {
+    .notebook {
+      width: min(1180px, 100%);
+      background: var(--cover);
+      padding: 14px;
+      border-radius: 18px;
+      box-shadow: 0 20px 50px rgba(30, 35, 30, 0.22);
+    }
+    .book-top {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 20px;
-      border-bottom: 1px solid #1e293b;
-      background: #0f172a;
+      gap: 10px;
+      color: #f6f3eb;
+      padding: 4px 10px 12px;
     }
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(280px, 1fr) 360px;
-      gap: 16px;
-      padding: 16px 20px;
+    .book-title {
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      font-size: 16px;
     }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-    .map-stage {
-      position: relative;
-      background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      min-height: 420px;
-      overflow: hidden;
-      display: grid;
-      place-items: center;
-    }
-    .map-zoom {
-      width: 100%;
-      height: 100%;
-      display: grid;
-      place-items: center;
-      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-      transform-origin: center center;
-    }
-    .pref-tiles {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-      gap: 8px;
-      width: 100%;
-      padding: 20px;
-      box-sizing: border-box;
-    }
-    .pref-tile {
-      padding: 12px 8px;
-      border-radius: 10px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
-      cursor: pointer;
+    .book-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
       font-size: 13px;
     }
-    .pref-tile.active {
-      border-color: #38bdf8;
-      background: #0c4a6e;
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.12);
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
     }
-    .panel {
-      background: #0f172a;
-      border: 1px solid #1e293b;
+    .spread {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      background: var(--paper);
       border-radius: 12px;
-      padding: 16px;
+      overflow: hidden;
+      min-height: 680px;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+    }
+    @media (max-width: 860px) {
+      .spread { grid-template-columns: 1fr; }
+    }
+
+    /* 左ページ：付箋インデックス */
+    .left-page {
+      background: #f6f1e6;
+      border-right: 2px dashed #d8ceb9;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .page-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 0 4px;
+    }
+    .sticky-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 620px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .sticky {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      border-left: 10px solid var(--sticky-color, #fde68a);
+      background: #fffdf7;
+      color: var(--ink);
+      padding: 8px 10px 8px 12px;
+      border-radius: 2px 8px 8px 2px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.07);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      font-size: 13px;
+    }
+    .sticky:hover {
+      transform: translateX(3px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .sticky.active {
+      background: #eef7f3;
+      outline: 2px solid var(--accent);
+      transform: translateX(5px);
+    }
+    .sticky-count {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 右ページ：市町村＆選択中メモ */
+    .right-page {
+      padding: 20px 24px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 35px,
+        rgba(180, 168, 145, 0.16) 36px
+      );
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .right-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 10px;
+    }
+    .pref-heading {
+      margin: 0;
+      font-size: 24px;
+    }
+    .selected-box {
+      background: #fff9e6;
+      border: 1px solid #ead89b;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .selected-city {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .selected-sub {
+      font-size: 12px;
+      color: var(--muted);
     }
     .city-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
       gap: 8px;
-      margin-top: 12px;
     }
     .city-btn {
-      padding: 10px;
+      padding: 9px 10px;
       border-radius: 8px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
+      border: 1px solid #d5cbb8;
+      background: #ffffff;
+      color: var(--ink);
       cursor: pointer;
       text-align: left;
+      font-size: 13px;
+    }
+    .city-btn.selected {
+      outline: 2px solid var(--accent);
     }
     .city-btn.captured {
-      background: #14532d;
-      border-color: #4ade80;
+      background: var(--done);
+      border-color: var(--done-border);
+      font-weight: 600;
     }
-    .back-btn {
-      padding: 8px 12px;
+    .action-btn {
+      padding: 7px 12px;
       border-radius: 8px;
-      border: 1px solid #38bdf8;
-      background: #0c4a6e;
-      color: #f8fafc;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
       cursor: pointer;
+      font-size: 12px;
+    }
+    .error-box {
+      padding: 16px;
+      border-radius: 10px;
+      background: #fff1f2;
+      border: 1px solid #fecdd3;
+      color: #881337;
+      font-size: 14px;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div>
-      <strong>JAPAN QUEST 47</strong>
-      <span id="status" style="margin-left:12px;color:#94a3b8;font-size:14px;">読み込み中...</span>
-    </div>
-    <button id="backToJapan" class="back-btn" style="display:none;">全国マップに戻る</button>
-  </header>
-
-  <div class="layout">
-    <section class="map-stage">
-      <div id="mapZoom" class="map-zoom">
-        <div id="prefTiles" class="pref-tiles"></div>
+  <div class="notebook">
+    <div class="book-top">
+      <div class="book-title">JAPAN QUEST 47 — 手帳</div>
+      <div class="book-meta">
+        <span id="status">読み込み中...</span>
+        <label class="toggle-label">
+          <input type="checkbox" id="excludeNorthern" checked />
+          北方領土6村を除外（北海道179）
+        </label>
       </div>
-    </section>
+    </div>
 
-    <aside class="panel">
-      <h3 id="panelTitle" style="margin:0;">都道府県を選択してください</h3>
-      <div id="cityGrid" class="city-grid"></div>
-    </aside>
+    <div class="spread">
+      <aside class="left-page">
+        <div class="page-label">付箋インデックス（都道府県）</div>
+        <div id="stickyList" class="sticky-list"></div>
+      </aside>
+
+      <main class="right-page">
+        <div class="right-header">
+          <h1 id="prefHeading" class="pref-heading">都道府県を選んでください</h1>
+          <span id="prefProgress" style="font-size:13px;color:var(--muted);"></span>
+        </div>
+
+        <section class="selected-box" aria-live="polite">
+          <div>
+            <div class="selected-sub">選択中の市町村</div>
+            <div id="selectedCityName" class="selected-city">未選択</div>
+          </div>
+          <button id="toggleCapturedBtn" class="action-btn" style="display:none;">制覇済みにする</button>
+        </section>
+
+        <div id="cityGrid" class="city-grid"></div>
+      </main>
+    </div>
   </div>
 
   <script>
     const JSON_URL = './japan.json';
     const STORAGE_KEY = 'jq47_captured_codes_v1';
+    const STICKY_COLORS = ['#fde68a', '#fbcfe8', '#bae6fd', '#bbf7d0', '#ddd6fe', '#fed7aa'];
 
+    let rawItems = [];
     let prefs = [];
     let selectedPrefCode = null;
+    let selectedCity = null;
     let captured = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+
+    function isNorthernTerritory(groupCode) {
+      return groupCode >= '016951' && groupCode <= '017001';
+    }
 
     function normalizeRecord(raw) {
       const groupCode = String(raw.groupCode ?? '').padStart(6, '0');
@@ -145,54 +285,46 @@
       };
     }
 
+    function rebuildPrefs() {
+      const excludeNorthern = document.getElementById('excludeNorthern').checked;
+      const prefMap = new Map();
+
+      for (const item of rawItems) {
+        if (!item.prefCode) continue;
+        if (!prefMap.has(item.prefCode)) {
+          prefMap.set(item.prefCode, { code: item.prefCode, name: item.prefName, cities: [] });
+        }
+        if (!item.cityName) continue;
+        if (excludeNorthern && isNorthernTerritory(item.groupCode)) continue;
+        prefMap.get(item.prefCode).cities.push(item);
+      }
+
+      prefs = [...prefMap.values()].sort((a, b) => a.code.localeCompare(b.code));
+      if (!selectedPrefCode && prefs.length > 0) {
+        selectedPrefCode = prefs[0].code;
+      }
+      if (selectedCity && excludeNorthern && isNorthernTerritory(selectedCity.groupCode)) {
+        selectedCity = null;
+      }
+      render();
+    }
+
     async function init() {
       try {
         const res = await fetch(JSON_URL, { cache: 'no-store' });
-        if (!res.ok) throw new Error();
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.items ?? []);
-
-        const prefMap = new Map();
-        for (const raw of list) {
-          const item = normalizeRecord(raw);
-          if (!item.prefCode) continue;
-          if (!prefMap.has(item.prefCode)) {
-            prefMap.set(item.prefCode, { code: item.prefCode, name: item.prefName, cities: [] });
-          }
-          if (item.cityName) {
-            prefMap.get(item.prefCode).cities.push(item);
-          }
-        }
-
-        prefs = [...prefMap.values()].sort((a, b) => a.code.localeCompare(b.code));
-        render();
+        rawItems = list.map(normalizeRecord);
+        rebuildPrefs();
       } catch {
-        document.getElementById('status').textContent =
-          'データを読み込めませんでした。時間をおいて再読み込みしてください。';
+        document.getElementById('status').textContent = '読み込みエラー';
+        document.getElementById('cityGrid').innerHTML =
+          '<div class="error-box">japan.json を読み込めませんでした。Live Server または GitHub Pages 経由で開いてください。</div>';
       }
     }
 
-    function selectPref(code, originEl) {
-      selectedPrefCode = code;
-      const mapZoom = document.getElementById('mapZoom');
-      if (originEl) {
-        const stageRect = mapZoom.parentElement.getBoundingClientRect();
-        const elRect = originEl.getBoundingClientRect();
-        const ox = ((elRect.left + elRect.width / 2 - stageRect.left) / stageRect.width) * 100;
-        const oy = ((elRect.top + elRect.height / 2 - stageRect.top) / stageRect.height) * 100;
-        mapZoom.style.transformOrigin = `${ox}% ${oy}%`;
-        mapZoom.style.transform = 'scale(1.65)';
-        setTimeout(() => {
-          mapZoom.style.transform = 'scale(1)';
-          mapZoom.style.transformOrigin = 'center center';
-          render();
-        }, 260);
-      } else {
-        render();
-      }
-    }
-
-    function toggleCity(code) {
+    function toggleCaptured(code) {
       if (captured.has(code)) captured.delete(code);
       else captured.add(code);
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...captured]));
@@ -201,50 +333,79 @@
 
     function render() {
       const totalCities = prefs.reduce((sum, p) => sum + p.cities.length, 0);
-      document.getElementById('status').textContent = `制覇状況: ${captured.size} / ${totalCities}`;
+      const validCapturedCount = prefs.reduce(
+        (sum, p) => sum + p.cities.filter(c => captured.has(c.groupCode)).length,
+        0
+      );
+      document.getElementById('status').textContent = `制覇: ${validCapturedCount} / ${totalCities}`;
 
-      const backBtn = document.getElementById('backToJapan');
-      backBtn.style.display = selectedPrefCode ? 'inline-block' : 'none';
-      backBtn.onclick = () => {
-        selectedPrefCode = null;
-        render();
-      };
-
-      const prefTiles = document.getElementById('prefTiles');
-      prefTiles.innerHTML = '';
-      const visiblePrefs = selectedPrefCode
-        ? prefs.filter(p => p.code === selectedPrefCode)
-        : prefs;
-
-      for (const p of visiblePrefs) {
+      // 左ページ：付箋一覧
+      const stickyList = document.getElementById('stickyList');
+      stickyList.innerHTML = '';
+      prefs.forEach((p, idx) => {
         const done = p.cities.filter(c => captured.has(c.groupCode)).length;
-        const tile = document.createElement('button');
-        tile.className = `pref-tile ${p.code === selectedPrefCode ? 'active' : ''}`;
-        tile.innerHTML = `<div><strong>${p.name}</strong></div><div style="font-size:11px;opacity:.8;">${done}/${p.cities.length}</div>`;
-        tile.onclick = () => selectPref(p.code, tile);
-        prefTiles.appendChild(tile);
-      }
+        const btn = document.createElement('button');
+        btn.className = `sticky ${p.code === selectedPrefCode ? 'active' : ''}`;
+        btn.style.setProperty('--sticky-color', STICKY_COLORS[idx % STICKY_COLORS.length]);
+        btn.style.transform = idx % 2 === 0 ? 'rotate(-0.4deg)' : 'rotate(0.4deg)';
+        btn.innerHTML = `<span>${p.name}</span><span class="sticky-count">${done}/${p.cities.length}</span>`;
+        btn.onclick = () => {
+          selectedPrefCode = p.code;
+          render();
+        };
+        stickyList.appendChild(btn);
+      });
 
+      // 右ページ：都道府県＆市町村
       const current = prefs.find(p => p.code === selectedPrefCode);
-      const panelTitle = document.getElementById('panelTitle');
+      const prefHeading = document.getElementById('prefHeading');
+      const prefProgress = document.getElementById('prefProgress');
       const cityGrid = document.getElementById('cityGrid');
       cityGrid.innerHTML = '';
 
       if (!current) {
-        panelTitle.textContent = '都道府県をタップしてズームイン';
+        prefHeading.textContent = '都道府県を選んでください';
+        prefProgress.textContent = '';
         return;
       }
 
-      panelTitle.textContent = `${current.name}（${current.cities.length}市町村）`;
+      const doneInPref = current.cities.filter(c => captured.has(c.groupCode)).length;
+      prefHeading.textContent = current.name;
+      prefProgress.textContent = `${doneInPref} / ${current.cities.length} 市町村`;
+
       for (const c of current.cities) {
+        const isCap = captured.has(c.groupCode);
+        const isSel = selectedCity?.groupCode === c.groupCode;
         const btn = document.createElement('button');
-        btn.className = `city-btn ${captured.has(c.groupCode) ? 'captured' : ''}`;
+        btn.className = `city-btn ${isCap ? 'captured' : ''} ${isSel ? 'selected' : ''}`;
         btn.textContent = c.cityName;
-        btn.onclick = () => toggleCity(c.groupCode);
+        btn.onclick = () => {
+          selectedCity = c;
+          render();
+        };
+        btn.ondblclick = () => {
+          selectedCity = c;
+          toggleCaptured(c.groupCode);
+        };
         cityGrid.appendChild(btn);
+      }
+
+      // 選択中市町村ボックス
+      const selectedCityName = document.getElementById('selectedCityName');
+      const toggleBtn = document.getElementById('toggleCapturedBtn');
+      if (selectedCity) {
+        const isCap = captured.has(selectedCity.groupCode);
+        selectedCityName.textContent = `${selectedCity.prefName} ${selectedCity.cityName}`;
+        toggleBtn.style.display = 'inline-block';
+        toggleBtn.textContent = isCap ? '制覇済みを解除' : '制覇済みにする';
+        toggleBtn.onclick = () => toggleCaptured(selectedCity.groupCode);
+      } else {
+        selectedCityName.textContent = '未選択（右の市町村をタップ）';
+        toggleBtn.style.display = 'none';
       }
     }
 
+    document.getElementById('excludeNorthern').addEventListener('change', rebuildPrefs);
     init();
   </script>
 </body>
