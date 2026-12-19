@@ -3,83 +3,134 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JAPAN QUEST 47 - 外部JSON連携版</title>
+  <title>JAPAN QUEST 47</title>
   <style>
     body {
       margin: 0;
       font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
+      background: #0b1220;
       color: #e2e8f0;
-      display: grid;
-      grid-template-columns: 280px 1fr;
       min-height: 100vh;
     }
-    aside {
-      border-right: 1px solid #334155;
-      padding: 16px;
-      overflow-y: auto;
-    }
-    main {
-      padding: 20px;
-    }
-    .pref-btn {
+    header {
       display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
       justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid #1e293b;
+      background: #0f172a;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) 360px;
+      gap: 16px;
+      padding: 16px 20px;
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .map-stage {
+      position: relative;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      min-height: 420px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .map-zoom {
       width: 100%;
-      margin-bottom: 6px;
-      padding: 8px 10px;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center center;
+    }
+    .pref-tiles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 8px;
+      width: 100%;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    .pref-tile {
+      padding: 12px 8px;
+      border-radius: 10px;
+      border: 1px solid #334155;
       background: #1e293b;
       color: #f8fafc;
-      border: 1px solid #334155;
-      border-radius: 6px;
       cursor: pointer;
+      font-size: 13px;
     }
-    .pref-btn.active {
+    .pref-tile.active {
       border-color: #38bdf8;
       background: #0c4a6e;
     }
+    .panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 16px;
+    }
     .city-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
       gap: 8px;
       margin-top: 12px;
     }
-    .city-card {
+    .city-btn {
       padding: 10px;
       border-radius: 8px;
-      background: #1e293b;
       border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
       cursor: pointer;
       text-align: left;
-      color: inherit;
     }
-    .city-card.captured {
+    .city-btn.captured {
       background: #14532d;
       border-color: #4ade80;
     }
-    .status {
-      color: #94a3b8;
-      font-size: 14px;
-      margin-bottom: 12px;
+    .back-btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #38bdf8;
+      background: #0c4a6e;
+      color: #f8fafc;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <aside>
-    <h3>都道府県</h3>
-    <div id="prefList"></div>
-  </aside>
-  <main>
-    <h2 id="title">JAPAN QUEST 47</h2>
-    <div id="status" class="status">JSONを読み込み中です...</div>
-    <div id="cityGrid" class="city-grid"></div>
-  </main>
+  <header>
+    <div>
+      <strong>JAPAN QUEST 47</strong>
+      <span id="status" style="margin-left:12px;color:#94a3b8;font-size:14px;">読み込み中...</span>
+    </div>
+    <button id="backToJapan" class="back-btn" style="display:none;">全国マップに戻る</button>
+  </header>
+
+  <div class="layout">
+    <section class="map-stage">
+      <div id="mapZoom" class="map-zoom">
+        <div id="prefTiles" class="pref-tiles"></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h3 id="panelTitle" style="margin:0;">都道府県を選択してください</h3>
+      <div id="cityGrid" class="city-grid"></div>
+    </aside>
+  </div>
 
   <script>
     const JSON_URL = './japan.json';
     const STORAGE_KEY = 'jq47_captured_codes_v1';
 
-    let byCode = new Map();
     let prefs = [];
     let selectedPrefCode = null;
     let captured = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
@@ -90,15 +141,14 @@
         groupCode,
         prefCode: groupCode.slice(0, 2),
         prefName: raw.prefectureName ?? '',
-        cityName: raw.cityName ?? '',
-        kana: raw.cityKana ?? raw.kana ?? ''
+        cityName: raw.cityName ?? ''
       };
     }
 
     async function init() {
       try {
         const res = await fetch(JSON_URL, { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) throw new Error();
         const data = await res.json();
         const list = Array.isArray(data) ? data : (data.items ?? []);
 
@@ -106,28 +156,43 @@
         for (const raw of list) {
           const item = normalizeRecord(raw);
           if (!item.prefCode) continue;
-
-          if (!item.cityName) {
+          if (!prefMap.has(item.prefCode)) {
             prefMap.set(item.prefCode, { code: item.prefCode, name: item.prefName, cities: [] });
-          } else {
-            byCode.set(item.groupCode, item);
-            if (!prefMap.has(item.prefCode)) {
-              prefMap.set(item.prefCode, { code: item.prefCode, name: item.prefName, cities: [] });
-            }
+          }
+          if (item.cityName) {
             prefMap.get(item.prefCode).cities.push(item);
           }
         }
 
         prefs = [...prefMap.values()].sort((a, b) => a.code.localeCompare(b.code));
-        selectedPrefCode = prefs[0]?.code ?? null;
         render();
-      } catch (err) {
+      } catch {
         document.getElementById('status').textContent =
-          `JSONの読み込みに失敗しました（${err.message}）。Live Server または GitHub Pages 経由で開いてご確認ください。`;
+          'データを読み込めませんでした。時間をおいて再読み込みしてください。';
       }
     }
 
-    function toggleCapture(code) {
+    function selectPref(code, originEl) {
+      selectedPrefCode = code;
+      const mapZoom = document.getElementById('mapZoom');
+      if (originEl) {
+        const stageRect = mapZoom.parentElement.getBoundingClientRect();
+        const elRect = originEl.getBoundingClientRect();
+        const ox = ((elRect.left + elRect.width / 2 - stageRect.left) / stageRect.width) * 100;
+        const oy = ((elRect.top + elRect.height / 2 - stageRect.top) / stageRect.height) * 100;
+        mapZoom.style.transformOrigin = `${ox}% ${oy}%`;
+        mapZoom.style.transform = 'scale(1.65)';
+        setTimeout(() => {
+          mapZoom.style.transform = 'scale(1)';
+          mapZoom.style.transformOrigin = 'center center';
+          render();
+        }, 260);
+      } else {
+        render();
+      }
+    }
+
+    function toggleCity(code) {
       if (captured.has(code)) captured.delete(code);
       else captured.add(code);
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...captured]));
@@ -135,36 +200,48 @@
     }
 
     function render() {
-      const prefListEl = document.getElementById('prefList');
-      const cityGridEl = document.getElementById('cityGrid');
-      const statusEl = document.getElementById('status');
+      const totalCities = prefs.reduce((sum, p) => sum + p.cities.length, 0);
+      document.getElementById('status').textContent = `制覇状況: ${captured.size} / ${totalCities}`;
 
-      const totalCities = [...prefs].reduce((sum, p) => sum + p.cities.length, 0);
-      statusEl.textContent = `制覇状況: ${captured.size} / ${totalCities} 市町村（読み込み元: ${JSON_URL}）`;
+      const backBtn = document.getElementById('backToJapan');
+      backBtn.style.display = selectedPrefCode ? 'inline-block' : 'none';
+      backBtn.onclick = () => {
+        selectedPrefCode = null;
+        render();
+      };
 
-      prefListEl.innerHTML = '';
-      for (const p of prefs) {
+      const prefTiles = document.getElementById('prefTiles');
+      prefTiles.innerHTML = '';
+      const visiblePrefs = selectedPrefCode
+        ? prefs.filter(p => p.code === selectedPrefCode)
+        : prefs;
+
+      for (const p of visiblePrefs) {
         const done = p.cities.filter(c => captured.has(c.groupCode)).length;
-        const btn = document.createElement('button');
-        btn.className = `pref-btn ${p.code === selectedPrefCode ? 'active' : ''}`;
-        btn.innerHTML = `<span>${p.name}</span><span>${done}/${p.cities.length}</span>`;
-        btn.onclick = () => {
-          selectedPrefCode = p.code;
-          render();
-        };
-        prefListEl.appendChild(btn);
+        const tile = document.createElement('button');
+        tile.className = `pref-tile ${p.code === selectedPrefCode ? 'active' : ''}`;
+        tile.innerHTML = `<div><strong>${p.name}</strong></div><div style="font-size:11px;opacity:.8;">${done}/${p.cities.length}</div>`;
+        tile.onclick = () => selectPref(p.code, tile);
+        prefTiles.appendChild(tile);
       }
 
       const current = prefs.find(p => p.code === selectedPrefCode);
-      cityGridEl.innerHTML = '';
-      if (!current) return;
+      const panelTitle = document.getElementById('panelTitle');
+      const cityGrid = document.getElementById('cityGrid');
+      cityGrid.innerHTML = '';
 
+      if (!current) {
+        panelTitle.textContent = '都道府県をタップしてズームイン';
+        return;
+      }
+
+      panelTitle.textContent = `${current.name}（${current.cities.length}市町村）`;
       for (const c of current.cities) {
-        const card = document.createElement('button');
-        card.className = `city-card ${captured.has(c.groupCode) ? 'captured' : ''}`;
-        card.innerHTML = `<div><strong>${c.cityName}</strong></div><div style="font-size:12px;opacity:.75">${c.groupCode}</div>`;
-        card.onclick = () => toggleCapture(c.groupCode);
-        cityGridEl.appendChild(card);
+        const btn = document.createElement('button');
+        btn.className = `city-btn ${captured.has(c.groupCode) ? 'captured' : ''}`;
+        btn.textContent = c.cityName;
+        btn.onclick = () => toggleCity(c.groupCode);
+        cityGrid.appendChild(btn);
       }
     }
 
