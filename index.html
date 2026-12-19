@@ -13,8 +13,8 @@
       --ink: #2b2a27;
       --muted: #6e6a61;
       --accent: #2f6f5e;
-      --done: #dff2e8;
-      --done-border: #55a67d;
+      --selected-bg: #fff8dc;
+      --selected-border: #e5c96b;
     }
     * { box-sizing: border-box; }
     body {
@@ -33,6 +33,11 @@
       padding: 14px;
       border-radius: 18px;
       box-shadow: 0 20px 50px rgba(30, 35, 30, 0.22);
+      animation: bookEnter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes bookEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .book-top {
       display: flex;
@@ -117,17 +122,24 @@
       border-radius: 2px 8px 8px 2px;
       box-shadow: 0 2px 5px rgba(0,0,0,0.07);
       cursor: pointer;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease;
       font-size: 13px;
+      animation: stickyPop 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: var(--delay, 0ms);
+    }
+    @keyframes stickyPop {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(var(--tilt-x, 0px)) rotate(var(--tilt, 0deg)); }
     }
     .sticky:hover {
-      transform: translateX(3px);
-      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      transform: translateX(6px) rotate(0deg);
+      box-shadow: 0 6px 12px rgba(0,0,0,0.11);
     }
     .sticky.active {
       background: #eef7f3;
       outline: 2px solid var(--accent);
-      transform: translateX(5px);
+      transform: translateX(9px) rotate(0deg);
+      box-shadow: 0 6px 14px rgba(47, 111, 94, 0.18);
     }
     .sticky-count {
       font-size: 11px;
@@ -148,6 +160,13 @@
       flex-direction: column;
       gap: 16px;
     }
+    .page-anim {
+      animation: pageTurn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes pageTurn {
+      from { opacity: 0; transform: translateX(14px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
     .right-header {
       display: flex;
       flex-wrap: wrap;
@@ -162,18 +181,25 @@
       font-size: 24px;
     }
     .selected-box {
-      background: #fff9e6;
-      border: 1px solid #ead89b;
+      background: var(--selected-bg);
+      border: 1px solid var(--selected-border);
       border-radius: 10px;
-      padding: 12px 14px;
+      padding: 12px 16px;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+    .selected-box.pulse {
+      animation: memoPulse 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes memoPulse {
+      0% { transform: scale(0.985); }
+      50% { transform: scale(1.01); box-shadow: 0 6px 16px rgba(180, 145, 40, 0.18); }
+      100% { transform: scale(1); }
     }
     .selected-city {
-      font-size: 16px;
+      font-size: 18px;
       font-weight: 700;
     }
     .selected-sub {
@@ -194,23 +220,25 @@
       cursor: pointer;
       text-align: left;
       font-size: 13px;
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      animation: chipFade 0.26s ease both;
+      animation-delay: var(--chip-delay, 0ms);
+    }
+    @keyframes chipFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .city-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.06);
     }
     .city-btn.selected {
+      background: #eef7f3;
+      border-color: var(--accent);
       outline: 2px solid var(--accent);
-    }
-    .city-btn.captured {
-      background: var(--done);
-      border-color: var(--done-border);
-      font-weight: 600;
-    }
-    .action-btn {
-      padding: 7px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--accent);
-      background: var(--accent);
-      color: #fff;
-      cursor: pointer;
-      font-size: 12px;
+      font-weight: 700;
+      transform: translateY(-2px);
     }
     .error-box {
       padding: 16px;
@@ -219,6 +247,9 @@
       border: 1px solid #fecdd3;
       color: #881337;
       font-size: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
   </style>
 </head>
@@ -242,34 +273,32 @@
       </aside>
 
       <main class="right-page">
-        <div class="right-header">
-          <h1 id="prefHeading" class="pref-heading">都道府県を選んでください</h1>
-          <span id="prefProgress" style="font-size:13px;color:var(--muted);"></span>
-        </div>
+        <div id="pageAnim" class="page-anim" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="right-header">
+            <h1 id="prefHeading" class="pref-heading">都道府県を選んでください</h1>
+            <span id="prefProgress" style="font-size:13px;color:var(--muted);"></span>
+          </div>
 
-        <section class="selected-box" aria-live="polite">
-          <div>
+          <section id="selectedBox" class="selected-box" aria-live="polite">
             <div class="selected-sub">選択中の市町村</div>
             <div id="selectedCityName" class="selected-city">未選択</div>
-          </div>
-          <button id="toggleCapturedBtn" class="action-btn" style="display:none;">制覇済みにする</button>
-        </section>
+          </section>
 
-        <div id="cityGrid" class="city-grid"></div>
+          <div id="cityGrid" class="city-grid"></div>
+        </div>
       </main>
     </div>
   </div>
 
   <script>
     const JSON_URL = './japan.json';
-    const STORAGE_KEY = 'jq47_captured_codes_v1';
     const STICKY_COLORS = ['#fde68a', '#fbcfe8', '#bae6fd', '#bbf7d0', '#ddd6fe', '#fed7aa'];
 
     let rawItems = [];
     let prefs = [];
     let selectedPrefCode = null;
     let selectedCity = null;
-    let captured = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+    let pageKey = 0;
 
     function isNorthernTerritory(groupCode) {
       return groupCode >= '016951' && groupCode <= '017001';
@@ -283,6 +312,20 @@
         prefName: raw.prefectureName ?? '',
         cityName: raw.cityName ?? ''
       };
+    }
+
+    function triggerPageAnimation() {
+      const el = document.getElementById('pageAnim');
+      el.classList.remove('page-anim');
+      void el.offsetWidth;
+      el.classList.add('page-anim');
+    }
+
+    function triggerMemoPulse() {
+      const box = document.getElementById('selectedBox');
+      box.classList.remove('pulse');
+      void box.offsetWidth;
+      box.classList.add('pulse');
     }
 
     function rebuildPrefs() {
@@ -309,49 +352,61 @@
       render();
     }
 
+    function loadFromData(data) {
+      const list = Array.isArray(data) ? data : (data.items ?? []);
+      rawItems = list.map(normalizeRecord);
+      rebuildPrefs();
+    }
+
     async function init() {
       try {
         const res = await fetch(JSON_URL, { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
-        const list = Array.isArray(data) ? data : (data.items ?? []);
-        rawItems = list.map(normalizeRecord);
-        rebuildPrefs();
+        loadFromData(data);
       } catch {
         document.getElementById('status').textContent = '読み込みエラー';
-        document.getElementById('cityGrid').innerHTML =
-          '<div class="error-box">japan.json を読み込めませんでした。Live Server または GitHub Pages 経由で開いてください。</div>';
+        document.getElementById('cityGrid').innerHTML = `
+          <div class="error-box">
+            <div>japan.json を読み込めませんでした（file:// で開いている場合は Live Server / GitHub Pages 経由か、下からファイルを選んでください）。</div>
+            <input type="file" id="jsonFileInput" accept=".json,application/json" />
+          </div>
+        `;
+        const input = document.getElementById('jsonFileInput');
+        if (input) {
+          input.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const text = await file.text();
+            loadFromData(JSON.parse(text));
+          });
+        }
       }
-    }
-
-    function toggleCaptured(code) {
-      if (captured.has(code)) captured.delete(code);
-      else captured.add(code);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...captured]));
-      render();
     }
 
     function render() {
       const totalCities = prefs.reduce((sum, p) => sum + p.cities.length, 0);
-      const validCapturedCount = prefs.reduce(
-        (sum, p) => sum + p.cities.filter(c => captured.has(c.groupCode)).length,
-        0
-      );
-      document.getElementById('status').textContent = `制覇: ${validCapturedCount} / ${totalCities}`;
+      document.getElementById('status').textContent = `47都道府県 / ${totalCities} 市町村`;
 
       // 左ページ：付箋一覧
       const stickyList = document.getElementById('stickyList');
       stickyList.innerHTML = '';
       prefs.forEach((p, idx) => {
-        const done = p.cities.filter(c => captured.has(c.groupCode)).length;
+        const isActive = p.code === selectedPrefCode;
         const btn = document.createElement('button');
-        btn.className = `sticky ${p.code === selectedPrefCode ? 'active' : ''}`;
+        btn.className = `sticky ${isActive ? 'active' : ''}`;
         btn.style.setProperty('--sticky-color', STICKY_COLORS[idx % STICKY_COLORS.length]);
-        btn.style.transform = idx % 2 === 0 ? 'rotate(-0.4deg)' : 'rotate(0.4deg)';
-        btn.innerHTML = `<span>${p.name}</span><span class="sticky-count">${done}/${p.cities.length}</span>`;
+        btn.style.setProperty('--delay', `${Math.min(idx * 14, 320)}ms`);
+        btn.style.setProperty('--tilt', idx % 2 === 0 ? '-0.4deg' : '0.4deg');
+        btn.style.setProperty('--tilt-x', isActive ? '9px' : '0px');
+        btn.innerHTML = `<span>${p.name}</span><span class="sticky-count">${p.cities.length}</span>`;
         btn.onclick = () => {
+          if (selectedPrefCode === p.code) return;
           selectedPrefCode = p.code;
+          selectedCity = null;
+          pageKey++;
           render();
+          triggerPageAnimation();
         };
         stickyList.appendChild(btn);
       });
@@ -369,43 +424,36 @@
         return;
       }
 
-      const doneInPref = current.cities.filter(c => captured.has(c.groupCode)).length;
       prefHeading.textContent = current.name;
-      prefProgress.textContent = `${doneInPref} / ${current.cities.length} 市町村`;
+      prefProgress.textContent = `${current.cities.length} 市町村`;
 
-      for (const c of current.cities) {
-        const isCap = captured.has(c.groupCode);
+      current.cities.forEach((c, i) => {
         const isSel = selectedCity?.groupCode === c.groupCode;
         const btn = document.createElement('button');
-        btn.className = `city-btn ${isCap ? 'captured' : ''} ${isSel ? 'selected' : ''}`;
+        btn.className = `city-btn ${isSel ? 'selected' : ''}`;
+        btn.style.setProperty('--chip-delay', `${Math.min(i * 10, 260)}ms`);
         btn.textContent = c.cityName;
         btn.onclick = () => {
           selectedCity = c;
           render();
-        };
-        btn.ondblclick = () => {
-          selectedCity = c;
-          toggleCaptured(c.groupCode);
+          triggerMemoPulse();
         };
         cityGrid.appendChild(btn);
-      }
+      });
 
       // 選択中市町村ボックス
       const selectedCityName = document.getElementById('selectedCityName');
-      const toggleBtn = document.getElementById('toggleCapturedBtn');
       if (selectedCity) {
-        const isCap = captured.has(selectedCity.groupCode);
         selectedCityName.textContent = `${selectedCity.prefName} ${selectedCity.cityName}`;
-        toggleBtn.style.display = 'inline-block';
-        toggleBtn.textContent = isCap ? '制覇済みを解除' : '制覇済みにする';
-        toggleBtn.onclick = () => toggleCaptured(selectedCity.groupCode);
       } else {
         selectedCityName.textContent = '未選択（右の市町村をタップ）';
-        toggleBtn.style.display = 'none';
       }
     }
 
-    document.getElementById('excludeNorthern').addEventListener('change', rebuildPrefs);
+    document.getElementById('excludeNorthern').addEventListener('change', () => {
+      rebuildPrefs();
+      triggerPageAnimation();
+    });
     init();
   </script>
 </body>
